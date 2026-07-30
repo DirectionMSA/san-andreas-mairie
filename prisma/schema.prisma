@@ -1,0 +1,96 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String    @id @default(uuid())
+  email        String    @unique
+  passwordHash String?
+  firstName    String?
+  lastName     String?
+  isActive     Boolean   @default(false)
+  createdAt    DateTime  @default(now())
+  userRoles    UserRole[]
+  auditLogs    AuditLog[] @relation("actor")
+  spaces       Space[]    @relation("owner")
+  blacklistAdds Blacklist[] @relation("addedBy")
+}
+
+model AccountRequest {
+  id         String   @id @default(uuid())
+  email      String
+  firstName  String?
+  lastName   String?
+  message    String?
+  status     String   @default("pending")
+  reviewedBy String?
+  reviewedAt DateTime?
+  createdAt  DateTime @default(now())
+}
+
+model Role {
+  id          String    @id @default(uuid())
+  name        String    @unique
+  description String?
+  rolePermissions RolePermission[]
+  userRoles   UserRole[]
+}
+
+model Permission {
+  id          String    @id @default(uuid())
+  name        String    @unique
+  description String?
+  rolePermissions RolePermission[]
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+  @@id([roleId, permissionId])
+}
+
+model UserRole {
+  userId String
+  roleId String
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role   Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  @@id([userId, roleId])
+}
+
+model Space {
+  id        String   @id @default(uuid())
+  title     String
+  description String?
+  ownerId   String
+  owner     User     @relation("owner", fields: [ownerId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+}
+
+model Blacklist {
+  id               String   @id @default(uuid())
+  firstName        String
+  lastName         String
+  uniqueIdentifier String
+  reason           String
+  addedById        String?
+  addedBy          User?    @relation("addedBy", fields: [addedById], references: [id], onDelete: SetNull)
+  createdAt        DateTime @default(now())
+}
+
+model AuditLog {
+  id          String   @id @default(uuid())
+  actorId     String?
+  actor       User?    @relation("actor", fields: [actorId], references: [id], onDelete: SetNull)
+  action      String
+  targetTable String?
+  targetId    String?
+  details     Json?
+  createdAt   DateTime @default(now())
+}
